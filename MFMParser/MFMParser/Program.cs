@@ -1,0 +1,393 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+/*
+ Digital Binary Format (Version 0)
+File structure (starting with the shared header above)
+
+byte[8] identifier;		8
+int32 version;				4
+int32 type;					4
+uint32 initial_state;	4
+double begin_time;		8
+double end_time;			8
+uint64 num_transitions;	8
+for each transition in num_transitions
+    double transition_time;	8
+*/
+namespace MFMParser
+{
+	internal class Program
+	{
+		const int initial_state_offset = 16;
+		const int begin_time_offset = 20;
+		const int num_transitions_offset = 36;
+		const int num_transitions_list_offset = num_transitions_offset + 8;
+		const string cStr4EPattern = "333223"; // MFM encoding of 0x4E byte
+		const char errorChar = 'E';
+
+		enum LastEdge
+		{
+			Unknown,
+			Clock,
+			Data
+		};
+		static LastEdge lastEdge = LastEdge.Unknown;
+
+		enum FieldType
+		{
+			Unknown = 0,
+			IndexAddressField = 1,
+			AddressField = 2,
+			DataField = 3
+		};
+		static FieldType currentFieldType = FieldType.Unknown;
+
+		static int bitCount;
+		static byte currentByte;
+		static List<byte> mfmBytes;
+		static bool mfmViolation = false;
+		static bool syncByte = false;
+
+		static void Main(string[] args)
+		{
+			byte[] indexData = File.ReadAllBytes(@"d:\work\digital_0.bin");
+			int indexState = (int)BitConverter.ToUInt32(indexData, initial_state_offset);
+			List<double> indexTransitions = new List<double>();
+			int offset = num_transitions_list_offset;
+			while (offset < indexData.Length)
+			{
+				if (indexState == 1)
+				{
+					double transitionTime = BitConverter.ToDouble(indexData, offset);
+					indexTransitions.Add(transitionTime);
+
+					if (indexTransitions.Count > 10)
+					{
+						break;
+					}
+				}
+				offset += 8;
+				indexState ^= 1; // toggle state
+			}
+
+			byte[] binData = File.ReadAllBytes(@"d:\work\digital_1.bin");
+			ulong numTransitions = BitConverter.ToUInt64(binData, num_transitions_offset);
+			Console.WriteLine($"Number of transitions: {numTransitions}");
+			double lastTransitionTime = BitConverter.ToDouble(binData, begin_time_offset);
+			offset = num_transitions_list_offset;
+			List<char> mfmBits = null;
+
+			for (int blockIdx = 0; blockIdx < indexTransitions.Count - 1; blockIdx++)
+			{
+				double blockStart = indexTransitions[blockIdx];
+				double blockEnd = indexTransitions[blockIdx + 1];
+
+				List<double> transitions = new List<double>();
+				while ((offset < binData.Length) && (lastTransitionTime < blockStart))
+				{
+					// skip transitions before block start
+					lastTransitionTime = BitConverter.ToDouble(binData, offset);
+					offset += 8;
+				}
+				while ((offset < binData.Length) && (lastTransitionTime <= blockEnd))
+				{
+					double transitionTime = BitConverter.ToDouble(binData, offset);
+					double delta = (transitionTime - lastTransitionTime) * 1000000000;
+					transitions.Add(delta);
+					offset += 8;
+					lastTransitionTime = transitionTime;
+				}
+
+				List<char> mfmBitsTmp = new List<char>();
+				foreach (double delta in transitions)
+				{
+					if (delta >= 139)
+					{
+						if (delta < 240)
+						{
+							mfmBitsTmp.Add('2');
+							continue;
+						}
+						if (delta >= 261)
+						{
+							if (delta < 340)
+							{
+								mfmBitsTmp.Add('3');
+								continue;
+							}
+							if (delta >= 361)
+							{
+								if (delta < 460)
+								{
+									mfmBitsTmp.Add('4');
+									continue;
+								}
+							}
+						}
+					}
+					mfmBitsTmp.Add(errorChar);
+				}
+				int idxLastStartErr = mfmBitsTmp.Take(15).ToList().LastIndexOf(errorChar);
+				if (idxLastStartErr >= 0)
+				{
+					mfmBitsTmp = mfmBitsTmp.Skip(idxLastStartErr + 1).ToList();
+				}
+				File.WriteAllLines($@"d:\work\bits_{blockIdx.ToString("0###")}.txt", mfmBitsTmp.Select(x => x.ToString()));
+
+				// merge
+				if (mfmBits == null)
+				{
+					mfmBits = mfmBitsTmp;
+				}
+				else
+				{
+					mfmBits = MergeBitLists(mfmBits, mfmBitsTmp, blockIdx);
+					File.WriteAllLines($@"d:\work\mergebits_{blockIdx.ToString("0###")}.txt", mfmBits.Select(x => x.ToString()));
+				}
+
+			}
+
+
+			string mfmBitString = new string(mfmBits.ToArray());
+
+			// Now decode MFM bits to bytes
+			// Sync to 4E pattern
+			int idx = 0;
+			int chunkCount = 0;
+			while (idx < mfmBits.Count)
+			{
+				lastEdge = LastEdge.Unknown;
+				bitCount = 0;
+				currentByte = 0;
+				mfmBytes = new List<byte>();
+				mfmViolation = false;
+				int startIdx = -1;
+				int syncCount = 0;
+				while ((idx >= 0) && (syncCount < 80))
+				{
+					startIdx = -1;
+					if (currentFieldType == FieldType.AddressField)
+					{
+						currentFieldType = FieldType.Unknown;
+						// search directly for sync pattern if we are in address field
+						int syncIdx = mfmBitString.IndexOf(new string('2', 80), idx);
+						if ((syncIdx > 0) && ((syncIdx - idx) < 100))
+						{
+							syncCount = 80;
+							startIdx = idx = syncIdx;
+							syncByte = true;  // next 1-bit must start a new byte (0xA1) should follow
+							break;
+						}
+					}
+					idx = mfmBitString.IndexOf(cStr4EPattern, idx);
+					if (idx > 0)
+					{
+						startIdx = idx;
+						int count = 1;
+						idx += cStr4EPattern.Length;
+						while ((idx < mfmBitString.Length) && (mfmBitString.IndexOf(cStr4EPattern, idx) == idx))
+						{
+							count++;
+							idx += cStr4EPattern.Length;
+						}
+						// check for following sync patterns
+						syncCount = 0;
+						while ((idx < mfmBitString.Length) && (mfmBitString[idx] == '2'))
+						{
+							syncCount++;
+							idx += 1;
+						}
+						if (syncCount > 80)
+						{
+							Console.WriteLine($"Found {count} 0x4E patterns at index {startIdx} with {syncCount} 2s");
+						}
+					}
+				}
+
+				if (startIdx < 0)
+				{
+					Console.WriteLine("No more sync pattern found");
+					return;
+				}
+
+				idx = startIdx;
+				lastEdge = LastEdge.Clock;
+				while ((idx < mfmBits.Count) && (mfmBits[idx] != errorChar))
+				{
+					char bit = mfmBits[idx++];
+					if (bit == '2')
+					{
+						AddBit((lastEdge == LastEdge.Clock) ? 0 : 1);
+					}
+					else if (bit == '3')
+					{
+						AddBit(0);
+						if (lastEdge == LastEdge.Clock)
+						{
+							AddBit(1);
+							lastEdge = LastEdge.Data;
+						}
+						else
+						{
+							//AddBit(0);
+							lastEdge = LastEdge.Clock;
+						}
+					}
+					else if (bit == '4')
+					{
+						AddBit(0);
+						AddBit((lastEdge == LastEdge.Clock) ? 0 : 1);
+						if (lastEdge == LastEdge.Clock)
+						{
+							Console.WriteLine($"MFM-violation at idx {idx}");
+							mfmViolation = true;
+						}
+					}
+				}
+				chunkCount++;
+				File.WriteAllBytes($@"d:\work\mfm_bytes_{chunkCount.ToString("0##")}.bin", mfmBytes.ToArray());
+			}
+
+			Console.WriteLine("Done");
+		}
+
+		static void AddBit(int bit)
+		{
+			if (syncByte && (bit == 1))
+			{
+				syncByte = false;
+				if (bitCount > 0)
+				{
+					mfmBytes.Add(currentByte);
+					bitCount = 0;
+					currentByte = 0;
+				}
+			}
+			currentByte = (byte)((currentByte << 1) | (bit & 1));
+			bitCount++;
+			if (bitCount == 8)
+			{
+				if (mfmViolation)
+				{
+					if (currentByte == 0xC2)
+					{
+						currentFieldType = FieldType.IndexAddressField;
+						mfmViolation = false;
+					}
+					else if (mfmBytes.Last() == 0xA1)
+					{
+						currentFieldType = (currentByte == 0xFE) ? FieldType.AddressField : (currentByte == 0xFB) ? FieldType.DataField : FieldType.Unknown;
+						mfmViolation = false;
+					}
+					else if (currentByte != 0xA1)
+					{
+						currentFieldType = FieldType.Unknown;
+						mfmViolation = false;
+					}
+				}
+				mfmBytes.Add(currentByte);
+				bitCount = 0;
+				currentByte = 0;
+			}
+		}
+
+		static List<char> MergeBitLists(List<char> list1, List<char> list2, int blockIdx)
+		{
+			int i1 = 0, i2 = 0;
+			while ((i1 < list1.Count) && (i2 < list2.Count))
+			{
+				while ((i1 < list1.Count) && (i2 < list2.Count) && ((list1[i1] == list2[i2]) || (list2[i2] == errorChar)))
+				{
+					i1++;
+					i2++;
+				}
+				if ((i1 >= list1.Count) || (i2 >= list2.Count))
+				{
+					break;
+				}
+				int idiff1 = i1, idiff2 = i2;
+
+				bool resynced = false;
+				for (int disp = 1; disp < 10; disp++)
+				{
+					if (IsInSync(list1, list2, idiff1 + disp, idiff2 + disp))
+					{
+						idiff2 += disp;
+						idiff1 += disp;
+						resynced = true;
+						break;
+					}
+				}
+				if (i1 > 24700)
+				{
+					Console.WriteLine("debug");
+				}
+				if (!resynced)
+				{
+					for (int disp = 0; disp < 10; disp++)
+					{
+						int off = 0;
+						while (off < 10)
+						{
+							off++;
+							if (IsInSync(list1, list2, idiff1, idiff2 + off))
+							{
+								idiff2 += off;
+								break;
+							}
+							if (IsInSync(list1, list2, idiff1 + off, idiff2))
+							{
+								idiff1 += off;
+								break;
+							}
+						}
+						if (off < 10)
+						{
+							resynced = true;
+							break;
+						}
+						idiff2++;
+						idiff1++;
+					}
+				}
+				if (resynced)
+				{
+					while ((i1 < idiff1) || (i2 < idiff2))
+					{
+						if (list1[i1] == errorChar)
+						{
+							list1[i1] = list2[i2];
+						}
+						if (i1 < idiff1)
+							i1++;
+						if (i2 < idiff2)
+							i2++;
+					}
+				}
+				else
+				{
+					Console.WriteLine($"{blockIdx}: Could not resync at idx1={i1}, idx2={i2}");
+					break; // give up
+				}
+			}
+
+			return list1;
+		}
+
+		static bool IsInSync(List<char> list1, List<char> list2, int idx1, int idx2)
+		{
+			int cnt = 0;
+			while ((idx1 < list1.Count) && (idx2 < list2.Count) && ((list1[idx1] == list2[idx2]) || (list2[idx2] == 'E')) && (cnt < 10))
+			{
+				idx1++;
+				idx2++;
+				cnt++;
+			}
+			return cnt > 9;
+		}
+	}
+}
