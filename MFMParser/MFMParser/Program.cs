@@ -51,6 +51,8 @@ namespace MFMParser
 		static List<byte> mfmBytes;
 		static bool mfmViolation = false;
 		static bool syncByte = false;
+		static int dataByteCount = 0;
+		static bool forceResync = false;
 
 		static void Main(string[] args)
 		{
@@ -136,7 +138,7 @@ namespace MFMParser
 				{
 					mfmBitsTmp = mfmBitsTmp.Skip(idxLastStartErr + 1).ToList();
 				}
-				File.WriteAllLines($@"d:\work\bits_{blockIdx.ToString("0###")}.txt", mfmBitsTmp.Select(x => x.ToString()));
+				//File.WriteAllLines($@"d:\work\bits_{blockIdx.ToString("0###")}.txt", mfmBitsTmp.Select(x => x.ToString()));
 
 				// merge
 				if (mfmBits == null)
@@ -146,7 +148,7 @@ namespace MFMParser
 				else
 				{
 					mfmBits = MergeBitLists(mfmBits, mfmBitsTmp, blockIdx);
-					File.WriteAllLines($@"d:\work\mergebits_{blockIdx.ToString("0###")}.txt", mfmBits.Select(x => x.ToString()));
+					//File.WriteAllLines($@"d:\work\mergebits_{blockIdx.ToString("0###")}.txt", mfmBits.Select(x => x.ToString()));
 				}
 
 			}
@@ -247,6 +249,15 @@ namespace MFMParser
 							mfmViolation = true;
 						}
 					}
+					if (forceResync)
+					{
+						forceResync = false;
+						if (currentFieldType == FieldType.DataField)
+						{
+							currentFieldType = FieldType.Unknown;
+						}
+						break;
+					}
 				}
 				chunkCount++;
 				File.WriteAllBytes($@"d:\work\mfm_bytes_{chunkCount.ToString("0##")}.bin", mfmBytes.ToArray());
@@ -280,7 +291,8 @@ namespace MFMParser
 					}
 					else if (mfmBytes.Last() == 0xA1)
 					{
-						currentFieldType = (currentByte == 0xFE) ? FieldType.AddressField : (currentByte == 0xFB) ? FieldType.DataField : FieldType.Unknown;
+						currentFieldType = (currentByte == 0xFE) ? FieldType.AddressField : ((currentByte == 0xFB) || (currentByte == 0xF8)) ? FieldType.DataField : FieldType.Unknown;
+						dataByteCount = 0;
 						mfmViolation = false;
 					}
 					else if (currentByte != 0xA1)
@@ -290,6 +302,12 @@ namespace MFMParser
 					}
 				}
 				mfmBytes.Add(currentByte);
+				dataByteCount++;
+				if (((currentFieldType == FieldType.DataField) && (dataByteCount > 518)) ||
+					((currentFieldType == FieldType.AddressField) && (dataByteCount > 7)))
+				{
+					forceResync = true;
+				}
 				bitCount = 0;
 				currentByte = 0;
 			}
@@ -321,10 +339,6 @@ namespace MFMParser
 						resynced = true;
 						break;
 					}
-				}
-				if (i1 > 24700)
-				{
-					Console.WriteLine("debug");
 				}
 				if (!resynced)
 				{
