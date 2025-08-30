@@ -29,6 +29,7 @@ namespace MFMExplore
 		const int num_transitions_list_offset = num_transitions_offset + 8;
 		const string cStr4EPattern = "333223"; // MFM encoding of 0x4E byte
 		const char errorChar = 'E';
+		internal const int sectorSize = 512;
 
 		enum LastEdge
 		{
@@ -282,25 +283,35 @@ namespace MFMExplore
 						isDefect = (mfmBytes[strt + 3] & 0x80) != 0;
 					}
 				}
-				else if (mfmBytes.Count > 525)
+				else if (mfmBytes.Count > (sectorSize + 12))
 				{
 					int strt = mfmBytes.IndexOf(0xA1);
 					if (strt >= 0)
 					{
-						int dataLen = 512 + 2;
+						int dataLen = sectorSize + 2;
 						UInt32 crcInData = (UInt32)((mfmBytes[dataLen + strt] << 24) | (mfmBytes[dataLen + strt + 1] << 16) | (mfmBytes[dataLen + strt + 2] << 8) | mfmBytes[dataLen + strt + 3]);
 						bool crcErr = CRCChecker.DoCRCCheck(Properties.Settings.Default.CRCparamsSector, mfmBytes.Skip(strt).Take(dataLen).ToArray(), crcInData);
-						string cylPath = Path.Combine(cachePath, $"cyl_{cyl.ToString("0###")}");
+						string cylPath = GetCylinderCachePath(cyl);
 						if (!Directory.Exists(cylPath))
 						{
 							Directory.CreateDirectory(cylPath);
 						}
-						File.WriteAllBytes(Path.Combine(cylPath, $@"sector_{head}-{sector.ToString("0#")}{(isDefect ? "-defect" : "")}{(crcErr ? "-CRCERR" : "")}.bin"), mfmBytes.Skip(strt + 2).Take(512).ToArray());
+						File.WriteAllBytes(Path.Combine(cylPath, GetSectorCacheFileName(head, sector, isDefect, crcErr)), mfmBytes.Skip(strt + 2).Take(sectorSize).ToArray());
 					}
 				}
 			}
 
 			Console.WriteLine("Done");
+		}
+
+		internal static string GetCylinderCachePath(int cyl)
+		{
+			return Path.Combine(Properties.Settings.Default.CacheDir, $"cyl_{cyl.ToString("0###")}");
+		}
+
+		internal static string GetSectorCacheFileName(int head, int sector, bool isDefect = false, bool crcErr = false)
+		{
+			return $@"sector_{head}-{sector.ToString("0#")}{(isDefect ? "-defect" : "")}{(crcErr ? "-CRCERR" : "")}.bin";
 		}
 
 		static void AddBit(int bit)
@@ -438,6 +449,56 @@ namespace MFMExplore
 				cnt++;
 			}
 			return (cnt > 9) && (errCnt < 4);
+		}
+
+		internal static UInt16 GetWordFromBytes(byte[] data, int offset)
+		{
+			return (UInt16)((data[offset + 1] << 8) | data[offset]);
+		}
+		internal static UInt32 GetDwordFromBytes(byte[] data, int offset)
+		{
+			return (UInt32)((data[offset + 3] << 24) | (data[offset + 2] << 16) | (data[offset + 1] << 8) | data[offset]);
+		}
+
+		internal static DateTime ParseFATDateTime(ushort createDate, ushort createTime)
+		{
+			int year = ((createDate >> 9) & 0x7F) + 1980;
+			int month = (createDate >> 5) & 0x0F;
+			int day = createDate & 0x1F;
+			int hour = (createTime >> 11) & 0x1F;
+			int min = (createTime >> 5) & 0x3F;
+			int sec = (createTime & 0x1F) * 2;
+			try
+			{
+				return new DateTime(year, month, day, hour, min, sec);
+			}
+			catch
+			{
+				return DateTime.MinValue;
+			}
+		}
+
+		internal static BootSectorInfo BootSectorInfo { get; set; }
+		internal static void LBAToCHS(int lba, out int cyl, out int head, out int sec)
+		{
+			cyl = 0;
+			head = 0;
+			sec = 0;
+			// convert LBA to CHS
+			if (BootSectorInfo == null)
+			{
+				return;
+			}
+			int sectorsPerTrack = BootSectorInfo.SectorsPerTrack;
+			int numHeads = BootSectorInfo.NumHeads;
+			if ((sectorsPerTrack == 0) || (numHeads == 0))
+			{
+				return;
+			}
+			cyl = lba / (sectorsPerTrack * numHeads);
+			int temp = lba % (sectorsPerTrack * numHeads);
+			head = temp / sectorsPerTrack;
+			sec = (temp % sectorsPerTrack) + 1; // sector numbers start at 1
 		}
 	}
 }

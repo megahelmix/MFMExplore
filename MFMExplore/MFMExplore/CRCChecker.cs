@@ -9,7 +9,7 @@ namespace MFMExplore
 {
 	internal class CRCChecker
 	{
-		static string ByteArrayToString(byte[] ba)
+		internal static string ByteArrayToHexString(byte[] ba)
 		{
 			StringBuilder hex = new StringBuilder(ba.Length * 2);
 			foreach (byte b in ba)
@@ -24,7 +24,7 @@ namespace MFMExplore
 			using (Process crcProcess = new Process())
 			{
 				crcProcess.StartInfo.FileName = "reveng.exe";
-				crcProcess.StartInfo.Arguments = argStr + " " + ByteArrayToString(data);
+				crcProcess.StartInfo.Arguments = argStr + " " + ByteArrayToHexString(data);
 				crcProcess.StartInfo.RedirectStandardOutput = true;
 				crcProcess.StartInfo.UseShellExecute = false;
 				crcProcess.StartInfo.CreateNoWindow = true;

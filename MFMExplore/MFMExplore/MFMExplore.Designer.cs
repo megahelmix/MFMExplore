@@ -30,6 +30,7 @@
 		{
 			this.components = new System.ComponentModel.Container();
 			this.groupBox1 = new System.Windows.Forms.GroupBox();
+			this.button_AnalyzeOnly = new System.Windows.Forms.Button();
 			this.button_ReadTrack = new System.Windows.Forms.Button();
 			this.button_SetPosition = new System.Windows.Forms.Button();
 			this.textBox_Head = new System.Windows.Forms.TextBox();
@@ -48,9 +49,17 @@
 			this.label1 = new System.Windows.Forms.Label();
 			this.comboBox_ComPortSelect = new System.Windows.Forms.ComboBox();
 			this.serialPort = new System.IO.Ports.SerialPort(this.components);
-			this.button_AnalyzeOnly = new System.Windows.Forms.Button();
+			this.groupBox2 = new System.Windows.Forms.GroupBox();
+			this.button_BootAnalyze = new System.Windows.Forms.Button();
+			this.textBox_BootSec = new System.Windows.Forms.TextBox();
+			this.textBox_BootHead = new System.Windows.Forms.TextBox();
+			this.textBox_BootCyl = new System.Windows.Forms.TextBox();
+			this.label6 = new System.Windows.Forms.Label();
+			this.checkBox_ShowDeletedFiles = new System.Windows.Forms.CheckBox();
+			this.checkedListBox_DosFiles = new System.Windows.Forms.CheckedListBox();
 			this.groupBox1.SuspendLayout();
 			this.groupBox_ArduinoConnect.SuspendLayout();
+			this.groupBox2.SuspendLayout();
 			this.SuspendLayout();
 			// 
 			// groupBox1
@@ -65,12 +74,22 @@
 			this.groupBox1.Controls.Add(this.checkBox_SeekComplete);
 			this.groupBox1.Controls.Add(this.checkBox_Ready);
 			this.groupBox1.Controls.Add(this.checkBox_Track0);
-			this.groupBox1.Location = new System.Drawing.Point(56, 87);
+			this.groupBox1.Location = new System.Drawing.Point(281, 12);
 			this.groupBox1.Name = "groupBox1";
-			this.groupBox1.Size = new System.Drawing.Size(275, 205);
+			this.groupBox1.Size = new System.Drawing.Size(173, 212);
 			this.groupBox1.TabIndex = 0;
 			this.groupBox1.TabStop = false;
 			this.groupBox1.Text = "Control-signals";
+			// 
+			// button_AnalyzeOnly
+			// 
+			this.button_AnalyzeOnly.Location = new System.Drawing.Point(7, 181);
+			this.button_AnalyzeOnly.Name = "button_AnalyzeOnly";
+			this.button_AnalyzeOnly.Size = new System.Drawing.Size(157, 23);
+			this.button_AnalyzeOnly.TabIndex = 9;
+			this.button_AnalyzeOnly.Text = "Analyze latest MFM data";
+			this.button_AnalyzeOnly.UseVisualStyleBackColor = true;
+			this.button_AnalyzeOnly.Click += new System.EventHandler(this.button_AnalyzeOnly_Click);
 			// 
 			// button_ReadTrack
 			// 
@@ -98,7 +117,7 @@
 			// 
 			this.textBox_Head.Location = new System.Drawing.Point(59, 118);
 			this.textBox_Head.Name = "textBox_Head";
-			this.textBox_Head.Size = new System.Drawing.Size(100, 20);
+			this.textBox_Head.Size = new System.Drawing.Size(15, 20);
 			this.textBox_Head.TabIndex = 6;
 			this.textBox_Head.TextChanged += new System.EventHandler(this.textBox_Head_TextChanged);
 			this.textBox_Head.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.textBox_Head_KeyPress);
@@ -116,8 +135,8 @@
 			// 
 			this.textBox_Cylinder.Location = new System.Drawing.Point(59, 91);
 			this.textBox_Cylinder.Name = "textBox_Cylinder";
-			this.textBox_Cylinder.Size = new System.Drawing.Size(100, 20);
-			this.textBox_Cylinder.TabIndex = 4;
+			this.textBox_Cylinder.Size = new System.Drawing.Size(25, 20);
+			this.textBox_Cylinder.TabIndex = 5;
 			this.textBox_Cylinder.TextChanged += new System.EventHandler(this.textBox_Cylinder_TextChanged);
 			this.textBox_Cylinder.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.textBox_Cylinder_KeyPress);
 			// 
@@ -170,9 +189,9 @@
 			this.groupBox_ArduinoConnect.Controls.Add(this.textBox_Baudrate);
 			this.groupBox_ArduinoConnect.Controls.Add(this.label1);
 			this.groupBox_ArduinoConnect.Controls.Add(this.comboBox_ComPortSelect);
-			this.groupBox_ArduinoConnect.Location = new System.Drawing.Point(337, 87);
+			this.groupBox_ArduinoConnect.Location = new System.Drawing.Point(12, 12);
 			this.groupBox_ArduinoConnect.Name = "groupBox_ArduinoConnect";
-			this.groupBox_ArduinoConnect.Size = new System.Drawing.Size(260, 245);
+			this.groupBox_ArduinoConnect.Size = new System.Drawing.Size(263, 212);
 			this.groupBox_ArduinoConnect.TabIndex = 1;
 			this.groupBox_ArduinoConnect.TabStop = false;
 			this.groupBox_ArduinoConnect.Text = "Arduino Connect";
@@ -196,7 +215,7 @@
 			this.textBox_Terminal.Name = "textBox_Terminal";
 			this.textBox_Terminal.ReadOnly = true;
 			this.textBox_Terminal.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
-			this.textBox_Terminal.Size = new System.Drawing.Size(234, 118);
+			this.textBox_Terminal.Size = new System.Drawing.Size(237, 85);
 			this.textBox_Terminal.TabIndex = 5;
 			// 
 			// checkBox_Connect
@@ -205,7 +224,7 @@
 			this.checkBox_Connect.Appearance = System.Windows.Forms.Appearance.Button;
 			this.checkBox_Connect.AutoSize = true;
 			this.checkBox_Connect.Enabled = false;
-			this.checkBox_Connect.Location = new System.Drawing.Point(190, 48);
+			this.checkBox_Connect.Location = new System.Drawing.Point(193, 48);
 			this.checkBox_Connect.Name = "checkBox_Connect";
 			this.checkBox_Connect.Size = new System.Drawing.Size(57, 23);
 			this.checkBox_Connect.TabIndex = 4;
@@ -251,21 +270,96 @@
 			this.comboBox_ComPortSelect.DropDown += new System.EventHandler(this.comboBox_ComPortSelect_DropDown);
 			this.comboBox_ComPortSelect.SelectedIndexChanged += new System.EventHandler(this.comboBox_ComPortSelect_SelectedIndexChanged);
 			// 
-			// button_AnalyzeOnly
+			// groupBox2
 			// 
-			this.button_AnalyzeOnly.Location = new System.Drawing.Point(7, 181);
-			this.button_AnalyzeOnly.Name = "button_AnalyzeOnly";
-			this.button_AnalyzeOnly.Size = new System.Drawing.Size(157, 23);
-			this.button_AnalyzeOnly.TabIndex = 9;
-			this.button_AnalyzeOnly.Text = "Just Analyze existing data";
-			this.button_AnalyzeOnly.UseVisualStyleBackColor = true;
-			this.button_AnalyzeOnly.Click += new System.EventHandler(this.button_AnalyzeOnly_Click);
+			this.groupBox2.Controls.Add(this.checkedListBox_DosFiles);
+			this.groupBox2.Controls.Add(this.checkBox_ShowDeletedFiles);
+			this.groupBox2.Controls.Add(this.button_BootAnalyze);
+			this.groupBox2.Controls.Add(this.textBox_BootSec);
+			this.groupBox2.Controls.Add(this.textBox_BootHead);
+			this.groupBox2.Controls.Add(this.textBox_BootCyl);
+			this.groupBox2.Controls.Add(this.label6);
+			this.groupBox2.Location = new System.Drawing.Point(13, 231);
+			this.groupBox2.Name = "groupBox2";
+			this.groupBox2.Size = new System.Drawing.Size(441, 207);
+			this.groupBox2.TabIndex = 2;
+			this.groupBox2.TabStop = false;
+			this.groupBox2.Text = "Partition Analyzer";
+			// 
+			// button_BootAnalyze
+			// 
+			this.button_BootAnalyze.Enabled = false;
+			this.button_BootAnalyze.Location = new System.Drawing.Point(192, 19);
+			this.button_BootAnalyze.Name = "button_BootAnalyze";
+			this.button_BootAnalyze.Size = new System.Drawing.Size(75, 23);
+			this.button_BootAnalyze.TabIndex = 13;
+			this.button_BootAnalyze.Text = "Analyze";
+			this.button_BootAnalyze.UseVisualStyleBackColor = true;
+			this.button_BootAnalyze.Click += new System.EventHandler(this.button_BootAnalyze_Click);
+			// 
+			// textBox_BootSec
+			// 
+			this.textBox_BootSec.Location = new System.Drawing.Point(159, 21);
+			this.textBox_BootSec.Name = "textBox_BootSec";
+			this.textBox_BootSec.Size = new System.Drawing.Size(20, 20);
+			this.textBox_BootSec.TabIndex = 12;
+			this.textBox_BootSec.TextChanged += new System.EventHandler(this.textBox_BootSec_TextChanged);
+			this.textBox_BootSec.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.textBox_BootSec_KeyPress);
+			// 
+			// textBox_BootHead
+			// 
+			this.textBox_BootHead.Location = new System.Drawing.Point(138, 21);
+			this.textBox_BootHead.Name = "textBox_BootHead";
+			this.textBox_BootHead.Size = new System.Drawing.Size(15, 20);
+			this.textBox_BootHead.TabIndex = 11;
+			this.textBox_BootHead.TextChanged += new System.EventHandler(this.textBox_BootHead_TextChanged);
+			this.textBox_BootHead.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.textBox_BootHead_KeyPress);
+			// 
+			// textBox_BootCyl
+			// 
+			this.textBox_BootCyl.Location = new System.Drawing.Point(107, 21);
+			this.textBox_BootCyl.Name = "textBox_BootCyl";
+			this.textBox_BootCyl.Size = new System.Drawing.Size(25, 20);
+			this.textBox_BootCyl.TabIndex = 10;
+			this.textBox_BootCyl.TextChanged += new System.EventHandler(this.textBox_BootCyl_TextChanged);
+			this.textBox_BootCyl.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.textBox_BootCyl_KeyPress);
+			// 
+			// label6
+			// 
+			this.label6.AutoSize = true;
+			this.label6.Location = new System.Drawing.Point(8, 23);
+			this.label6.Name = "label6";
+			this.label6.Size = new System.Drawing.Size(93, 13);
+			this.label6.TabIndex = 0;
+			this.label6.Text = "boot-sector c/h/s:";
+			// 
+			// checkBox_ShowDeletedFiles
+			// 
+			this.checkBox_ShowDeletedFiles.AutoSize = true;
+			this.checkBox_ShowDeletedFiles.Location = new System.Drawing.Point(275, 23);
+			this.checkBox_ShowDeletedFiles.Name = "checkBox_ShowDeletedFiles";
+			this.checkBox_ShowDeletedFiles.Size = new System.Drawing.Size(112, 17);
+			this.checkBox_ShowDeletedFiles.TabIndex = 14;
+			this.checkBox_ShowDeletedFiles.Text = "Show deleted files";
+			this.checkBox_ShowDeletedFiles.UseVisualStyleBackColor = true;
+			this.checkBox_ShowDeletedFiles.CheckedChanged += new System.EventHandler(this.checkBox_ShowDeletedFiles_CheckedChanged);
+			// 
+			// checkedListBox_DosFiles
+			// 
+			this.checkedListBox_DosFiles.CheckOnClick = true;
+			this.checkedListBox_DosFiles.FormattingEnabled = true;
+			this.checkedListBox_DosFiles.Location = new System.Drawing.Point(13, 50);
+			this.checkedListBox_DosFiles.Name = "checkedListBox_DosFiles";
+			this.checkedListBox_DosFiles.Size = new System.Drawing.Size(321, 139);
+			this.checkedListBox_DosFiles.TabIndex = 15;
+			this.checkedListBox_DosFiles.SelectedIndexChanged += new System.EventHandler(this.checkedListBox_DosFiles_SelectedIndexChanged);
 			// 
 			// MFMExplore
 			// 
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-			this.ClientSize = new System.Drawing.Size(813, 450);
+			this.ClientSize = new System.Drawing.Size(468, 450);
+			this.Controls.Add(this.groupBox2);
 			this.Controls.Add(this.groupBox_ArduinoConnect);
 			this.Controls.Add(this.groupBox1);
 			this.Name = "MFMExplore";
@@ -275,6 +369,8 @@
 			this.groupBox1.PerformLayout();
 			this.groupBox_ArduinoConnect.ResumeLayout(false);
 			this.groupBox_ArduinoConnect.PerformLayout();
+			this.groupBox2.ResumeLayout(false);
+			this.groupBox2.PerformLayout();
 			this.ResumeLayout(false);
 
 		}
@@ -301,6 +397,14 @@
 		private System.Windows.Forms.TextBox textBox_Terminal;
 		private System.Windows.Forms.Label label5;
 		private System.Windows.Forms.Button button_AnalyzeOnly;
+		private System.Windows.Forms.GroupBox groupBox2;
+		private System.Windows.Forms.TextBox textBox_BootCyl;
+		private System.Windows.Forms.Label label6;
+		private System.Windows.Forms.TextBox textBox_BootSec;
+		private System.Windows.Forms.TextBox textBox_BootHead;
+		private System.Windows.Forms.Button button_BootAnalyze;
+		private System.Windows.Forms.CheckBox checkBox_ShowDeletedFiles;
+		private System.Windows.Forms.CheckedListBox checkedListBox_DosFiles;
 	}
 }
 

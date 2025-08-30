@@ -67,5 +67,32 @@ namespace MFMExplore.Properties {
                 return ((string)(this["CacheDir"]));
             }
         }
+        
+        [global::System.Configuration.ApplicationScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("625")]
+        public int MaxCylinder {
+            get {
+                return ((int)(this["MaxCylinder"]));
+            }
+        }
+        
+        [global::System.Configuration.ApplicationScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("7")]
+        public int MaxHead {
+            get {
+                return ((int)(this["MaxHead"]));
+            }
+        }
+        
+        [global::System.Configuration.ApplicationScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("17")]
+        public int MaxSector {
+            get {
+                return ((int)(this["MaxSector"]));
+            }
+        }
     }
 }
