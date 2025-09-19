@@ -90,7 +90,7 @@ namespace MFMExplore
 			double lastTransitionTime = BitConverter.ToDouble(binData, begin_time_offset);
 			offset = num_transitions_list_offset;
 			List<char> mfmBits = null;
-
+			List<List<char>> mfmBitBlocks = new List<List<char>>();
 			for (int blockIdx = 0; blockIdx < indexTransitions.Count - 1; blockIdx++)
 			{
 				double blockStart = indexTransitions[blockIdx];
@@ -141,14 +141,24 @@ namespace MFMExplore
 					}
 					mfmBitsTmp.Add(errorChar);
 				}
+				// trim leading errors
 				int idxLastStartErr = mfmBitsTmp.Take(15).ToList().LastIndexOf(errorChar);
 				if (idxLastStartErr >= 0)
 				{
 					mfmBitsTmp = mfmBitsTmp.Skip(idxLastStartErr + 1).ToList();
 				}
 				File.WriteAllLines($@"d:\work\bits_{blockIdx.ToString("0###")}.txt", mfmBitsTmp.Select(x => x.ToString()));
+				mfmBitBlocks.Add(mfmBitsTmp);
+			}
+			// filter out too short blocks
+			int maxLen = mfmBitBlocks.Max(x => x.Count);
+			int tolerance = maxLen / 1000; // 1%% tolerance
+			mfmBitBlocks = mfmBitBlocks.Where(x => x.Count >= (maxLen - tolerance)).ToList();
 
-				// merge
+			// Now merge the bit blocks
+			for (int blockIdx = 0; blockIdx < mfmBitBlocks.Count; blockIdx++)
+			{
+				List<char> mfmBitsTmp = mfmBitBlocks[blockIdx];
 				if (mfmBits == null)
 				{
 					mfmBits = mfmBitsTmp;
@@ -158,7 +168,6 @@ namespace MFMExplore
 					mfmBits = MergeBitLists(mfmBits, mfmBitsTmp, blockIdx);
 					File.WriteAllLines($@"d:\work\mergebits_{blockIdx.ToString("0###")}.txt", mfmBits.Select(x => x.ToString()));
 				}
-
 			}
 			string mfmBitString = new string(mfmBits.ToArray());
 
@@ -272,9 +281,9 @@ namespace MFMExplore
 				if ((currentFieldType == FieldType.AddressField))
 				{
 					int strt = mfmBytes.IndexOf(0xA1);
-					if (strt >= 0)
+					int dataLen = 5;
+					if ((strt >= 0) && (mfmBytes.Count > (strt + dataLen + 2)))
 					{
-						int dataLen = 5;
 						ushort crcInData = (ushort)((mfmBytes[dataLen + strt] << 8) | mfmBytes[dataLen + strt + 1]);
 						CRCChecker.DoCRCCheck(Properties.Settings.Default.CRCparamsAddress, mfmBytes.Skip(strt).Take(dataLen).ToArray(), crcInData);
 						cyl = (int)(mfmBytes[strt + 2] | (((mfmBytes[strt + 1] & 0x03) ^ 0x02) << 8));
@@ -286,9 +295,9 @@ namespace MFMExplore
 				else if (mfmBytes.Count > (sectorSize + 12))
 				{
 					int strt = mfmBytes.IndexOf(0xA1);
-					if (strt >= 0)
+					int dataLen = sectorSize + 2;
+					if ((strt >= 0) && (mfmBytes.Count > (strt + dataLen + 2)))
 					{
-						int dataLen = sectorSize + 2;
 						UInt32 crcInData = (UInt32)((mfmBytes[dataLen + strt] << 24) | (mfmBytes[dataLen + strt + 1] << 16) | (mfmBytes[dataLen + strt + 2] << 8) | mfmBytes[dataLen + strt + 3]);
 						bool crcErr = CRCChecker.DoCRCCheck(Properties.Settings.Default.CRCparamsSector, mfmBytes.Skip(strt).Take(dataLen).ToArray(), crcInData);
 						string cylPath = GetCylinderCachePath(cyl);
@@ -372,6 +381,10 @@ namespace MFMExplore
 				}
 				int idiff1 = i1, idiff2 = i2;
 
+				if ((blockIdx == 3) && (idiff1 > 37270))
+				{
+					int dbg = 1;
+				}
 				bool resynced = false;
 				for (int disp = 1; disp < 10; disp++)
 				{
@@ -415,7 +428,8 @@ namespace MFMExplore
 				{
 					while ((i1 < idiff1) || (i2 < idiff2))
 					{
-						if (list1[i1] == errorChar)
+						if ((list1[i1] == errorChar) ||
+							((i1 > 0) && (list1[i1 - 1] == errorChar) && (list2[i2] != errorChar) && (i2 > 0) && (list2[i2 - 1] != errorChar)))
 						{
 							list1[i1] = list2[i2];
 						}
@@ -437,18 +451,26 @@ namespace MFMExplore
 
 		static bool IsInSync(List<char> list1, List<char> list2, int idx1, int idx2)
 		{
-			int cnt = 0, errCnt = 0;
-			while ((idx1 < list1.Count) && (idx2 < list2.Count) && ((list1[idx1] == list2[idx2]) || (list1[idx1] == 'E') || (list2[idx2] == 'E')) && (cnt < 10))
+			int cnt = 0, errCnt = 0, seqLen = 10;
+			while ((idx1 < list1.Count) && (idx2 < list2.Count) &&
+				((list1[idx1] == list2[idx2]) ||
+				(list1[idx1] == 'E') || (list2[idx2] == 'E') ||
+				((idx1 > 0) && (list1[idx1 - 1] == 'E')) || ((idx2 > 0) && (list2[idx2 - 1] == 'E'))) &&
+				(cnt < seqLen))
 			{
 				if (list1[idx1] != list2[idx2])
 				{
 					errCnt++;
+					if (errCnt >= seqLen / 2)
+					{
+						seqLen += 2;
+					}
 				}
 				idx1++;
 				idx2++;
 				cnt++;
 			}
-			return (cnt > 9) && (errCnt < 4);
+			return (cnt >= seqLen);
 		}
 
 		internal static UInt16 GetWordFromBytes(byte[] data, int offset)
@@ -499,6 +521,11 @@ namespace MFMExplore
 			int temp = lba % (sectorsPerTrack * numHeads);
 			head = temp / sectorsPerTrack;
 			sec = (temp % sectorsPerTrack) + 1; // sector numbers start at 1
+		}
+
+		internal static int ClusterToLBA(ushort currentCluster)
+		{
+			return ((currentCluster - 2) * BootSectorInfo.SectorsPerCluster) + BootSectorInfo.DataStartSector;
 		}
 	}
 }

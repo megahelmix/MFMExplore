@@ -94,5 +94,23 @@ namespace MFMExplore.Properties {
                 return ((int)(this["MaxSector"]));
             }
         }
+        
+        [global::System.Configuration.ApplicationScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("\"c:\\Program Files\\Logic\\Logic.exe\"")]
+        public string LogicAnalyzerStart {
+            get {
+                return ((string)(this["LogicAnalyzerStart"]));
+            }
+        }
+        
+        [global::System.Configuration.ApplicationScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("10430")]
+        public int LogicAnalyzerPort {
+            get {
+                return ((int)(this["LogicAnalyzerPort"]));
+            }
+        }
     }
 }

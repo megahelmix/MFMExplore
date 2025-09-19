@@ -30,13 +30,13 @@ namespace MFMExplore
 		}
 		string OemId { set; get; }
 		internal UInt16 BytesPerSector { set; get; }
-		byte SectorsPerCluster { set; get; }
+		internal byte SectorsPerCluster { set; get; }
 		UInt16 ReservedSectors { set; get; }
-		byte NumFATs { set; get; }
+		internal byte NumFATs { set; get; }
 		internal UInt16 MaxRootDirEntries { set; get; }
 		UInt16 TotalSectorsShort { set; get; }
 		byte MediaDescriptor { set; get; }
-		UInt16 SectorsPerFAT { set; get; }
+		internal UInt16 SectorsPerFAT { set; get; }
 		internal UInt16 SectorsPerTrack { set; get; }
 		internal UInt16 NumHeads { set; get; }
 		UInt32 HiddenSectors { set; get; }
@@ -44,6 +44,13 @@ namespace MFMExplore
 		string VolumeLabel { set; get; }
 		string FsType { set; get; }
 		internal UInt16 BootSectorId { set; get; }
+		internal int TotalSectors
+		{
+			get
+			{
+				return (TotalSectorsShort != 0) ? (int)TotalSectorsShort : (int)TotalSectorsLong;
+			}
+		}
 		override public string ToString()
 		{
 			StringBuilder sb = new StringBuilder();
@@ -53,7 +60,7 @@ namespace MFMExplore
 			sb.AppendLine($"Reserved Sectors: {ReservedSectors}");
 			sb.AppendLine($"Number of FATs: {NumFATs}");
 			sb.AppendLine($"Max Root Dir Entries: {MaxRootDirEntries}");
-			sb.AppendLine($"Total Sectors: {((TotalSectorsShort > 0) ? TotalSectorsShort.ToString() : TotalSectorsLong.ToString())}");
+			sb.AppendLine($"Total Sectors: {TotalSectors}");
 			sb.AppendLine($"Media Descriptor: 0x{MediaDescriptor:X2}");
 			sb.AppendLine($"Sectors/FAT: {SectorsPerFAT}");
 			sb.AppendLine($"Sectors/Track: {SectorsPerTrack}");
@@ -63,19 +70,35 @@ namespace MFMExplore
 			sb.AppendLine($"File System Type: {FsType}");
 			return sb.ToString();
 		}
-		internal int rootDirStartSector
+		internal int FatStartSector
 		{
 			get
 			{
-				return (int)(ReservedSectors + (NumFATs * SectorsPerFAT) + HiddenSectors);
+				return (int)(ReservedSectors + HiddenSectors);
 			}
 		}
-		internal int rootDirSectors
+		internal int RootDirStartSector
+		{
+			get
+			{
+				return (int)(FatStartSector + (NumFATs * SectorsPerFAT));
+			}
+		}
+		internal int RootDirSectors
 		{
 			get
 			{
 				return ((MaxRootDirEntries * 32) + (BytesPerSector - 1)) / BytesPerSector;
 			}
 		}
+		internal int DataStartSector
+		{
+			get
+			{
+				return RootDirStartSector + RootDirSectors;
+			}
+		}
+
+		internal int TotalClusters { get { return TotalSectors / SectorsPerCluster; } }
 	}
 }

@@ -17,9 +17,24 @@ namespace MFMExplore
 	public partial class MFMExplore : Form
 	{
 		List<DosFileInfo> currentDir = null;
+		List<DosFileInfo> currentVisibleDir = null;
+		List<string> currentDirNames = null;
+		List<UInt16> FatClusters = null;
 		public MFMExplore()
 		{
 			InitializeComponent();
+			int logicPort = Properties.Settings.Default.LogicAnalyzerPort;
+			System.Net.NetworkInformation.IPGlobalProperties iPGlobalProperties = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties();
+			System.Net.IPEndPoint[] iPEndPoints = iPGlobalProperties.GetActiveTcpListeners();
+			if (!iPEndPoints.Any(ep => ep.Port == logicPort))
+			{
+				Process psi = new Process();
+				psi.StartInfo.FileName = Properties.Settings.Default.LogicAnalyzerStart;
+				psi.StartInfo.Arguments = $"--automation --automationPort {logicPort}";
+				psi.StartInfo.CreateNoWindow = true;
+				psi.StartInfo.UseShellExecute = false;
+				psi.Start();
+			}
 		}
 
 		private void comboBox_ComPortSelect_DropDown(object sender, EventArgs e)
@@ -64,6 +79,8 @@ namespace MFMExplore
 				serialPort = new SerialPort((string)comboBox_ComPortSelect.SelectedItem, baudrate, Parity.None, 8, StopBits.One);
 				serialPort.DataReceived += SerialPort_DataReceived;
 				serialPort.Open();
+				if (IsSerialPortOpen)
+					serialPort.WriteLine("i");
 				comboBox_ComPortSelect.Enabled = false;
 				textBox_Baudrate.Enabled = false;
 				checkBox_Connect.Text = "Disconnect";
@@ -148,6 +165,7 @@ namespace MFMExplore
 						lastCylinder = cyl;
 						checkBox_SeekComplete.Checked = false;
 					}
+					Thread.Sleep(100); // wait a little for head switching
 				}
 				else
 				{
@@ -363,46 +381,119 @@ namespace MFMExplore
 					else
 					{
 						MessageBox.Show(MFMParser.BootSectorInfo.ToString(), "Boot Sector Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
-						// read root directory
 
-						List<byte> rootDirData = new List<byte>(MFMParser.BootSectorInfo.rootDirSectors * MFMParser.BootSectorInfo.BytesPerSector);
-						for (int s = 0; s < MFMParser.BootSectorInfo.rootDirSectors; s++)
+						// read FAT area
+						List<List<byte>> fats = new List<List<byte>>(MFMParser.BootSectorInfo.NumFATs);
+						for (int f = 0; f < MFMParser.BootSectorInfo.NumFATs; f++)
 						{
-							byte[] dirSectorData = RetrieveSector(MFMParser.BootSectorInfo.rootDirStartSector + s);
-							if (dirSectorData == null)
+							List<byte> fatData = new List<byte>(MFMParser.BootSectorInfo.SectorsPerFAT * MFMParser.BootSectorInfo.BytesPerSector);
+							int fatStartSector = MFMParser.BootSectorInfo.FatStartSector + f * MFMParser.BootSectorInfo.SectorsPerFAT;
+							for (int s = 0; s < MFMParser.BootSectorInfo.SectorsPerFAT; s++)
 							{
-								MessageBox.Show("Failed to read root directory.", "Read Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-								return;
+								byte[] fatSectorData = RetrieveSector(fatStartSector + s);
+								if (fatSectorData == null)
+								{
+									MessageBox.Show("Failed to read FAT area.", "Read Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+									return;
+								}
+								fatData.AddRange(fatSectorData);
 							}
-							rootDirData.AddRange(dirSectorData);
+							fats.Add(fatData);
 						}
-						currentDir = new List<DosFileInfo>();
-						for (int entry = 0; entry < MFMParser.BootSectorInfo.MaxRootDirEntries; entry++)
+						if (!Utils.ByteArrayCompare(fats[0].ToArray(), fats[1].ToArray()))
 						{
-							DosFileInfo dosFile = new DosFileInfo(rootDirData, entry);
-							if (!dosFile.isValid)
-							{
-								break;
-							}
-							currentDir.Add(dosFile);
+							MessageBox.Show("Warning: FAT copies do not match!", "FAT Mismatch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 						}
-						ShowFilesInListBox();
+						// convert FAT to cluster list
+						FatClusters = new List<UInt16>(fats[0].Count / 2);
+						for (int i = 0; i < fats[0].Count; i += 2)
+						{
+							FatClusters.Add(MFMParser.GetWordFromBytes(fats[0].ToArray(), i));
+						}
+						if (FatClusters[0] != 0xFFF8)
+						{
+							MessageBox.Show($"Warning: Unexpected FAT[0] value 0x{FatClusters[0].ToString("X04")}!", "FAT Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+						}
+						// check for bad clusters
+						for (int c = 2; c < FatClusters.Count; c++)
+						{
+							if (FatClusters[c] == 0xFFF7)
+							{
+								MessageBox.Show($"Warning: Bad cluster found at FAT[{c}]!", "FAT Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+							}
+						}
+						// read root directory
+						bool flowControl = LoadRootDirectory();
+						if (!flowControl)
+						{
+							return;
+						}
 					}
 				}
 			}
 		}
 
+		private bool LoadRootDirectory()
+		{
+			currentDirNames = new List<string>();
+			List<byte> rootDirData = new List<byte>(MFMParser.BootSectorInfo.RootDirSectors * MFMParser.BootSectorInfo.BytesPerSector);
+			for (int s = 0; s < MFMParser.BootSectorInfo.RootDirSectors; s++)
+			{
+				byte[] dirSectorData = RetrieveSector(MFMParser.BootSectorInfo.RootDirStartSector + s);
+				if (dirSectorData == null)
+				{
+					MessageBox.Show("Failed to read root directory.", "Read Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					return false;
+				}
+				rootDirData.AddRange(dirSectorData);
+			}
+			ChangeDirectory(rootDirData);
+			return true;
+		}
+
+		private void ChangeDirectory(List<byte> dirData, string dirName = null)
+		{
+			if (!string.IsNullOrEmpty(dirName) && (dirName != "."))
+			{
+				if (dirName == "..")
+				{
+					if (currentDirNames.Count > 0)
+					{
+						currentDirNames.RemoveAt(currentDirNames.Count - 1);
+					}
+				}
+				else
+				{
+					currentDirNames.Add(dirName);
+				}
+			}
+			currentDir = new List<DosFileInfo>();
+			for (int entry = 0; entry < MFMParser.BootSectorInfo.MaxRootDirEntries; entry++)
+			{
+				DosFileInfo dosFile = new DosFileInfo(dirData, entry);
+				if (!dosFile.isValid)
+				{
+					break;
+				}
+				currentDir.Add(dosFile);
+			}
+			ShowFilesInListBox();
+			textBox_CurrentDirectory.Text = "\\" + string.Join("\\", currentDirNames);
+		}
+
 		private void ShowFilesInListBox()
 		{
 			checkedListBox_DosFiles.Items.Clear();
+			currentVisibleDir = new List<DosFileInfo>();
 			if (currentDir != null)
 			{
 				foreach (DosFileInfo dosFile in currentDir)
 				{
-					if (dosFile.isDeleted && !checkBox_ShowDeletedFiles.Checked)
+					if (dosFile.IsDeleted && !checkBox_ShowDeletedFiles.Checked)
 					{
 						continue;
 					}
+					currentVisibleDir.Add(dosFile);
 					checkedListBox_DosFiles.Items.Add(dosFile.ToString());
 				}
 			}
@@ -419,6 +510,133 @@ namespace MFMExplore
 			{
 				if (idx != checkedListBox_DosFiles.SelectedIndex)
 					checkedListBox_DosFiles.SetItemChecked(idx, false);
+			}
+		}
+
+		private void checkedListBox_DosFiles_MouseDoubleClick(object sender, MouseEventArgs e)
+		{
+			int idx = checkedListBox_DosFiles.SelectedIndex;
+			if ((idx >= 0) && (currentVisibleDir != null) && (currentVisibleDir.Count > idx))
+			{
+				DosFileInfo dosFile = currentVisibleDir[idx];
+				if (dosFile.IsVolumeId)
+				{
+					MessageBox.Show("Volume ID entry cannot be extracted.", "Not Supported", MessageBoxButtons.OK, MessageBoxIcon.Information);
+					return;
+				}
+				if (dosFile.IsDeleted)
+				{
+					MessageBox.Show("Cannot extract deleted files.", "Not Supported", MessageBoxButtons.OK, MessageBoxIcon.Information);
+					return;
+				}
+				if (dosFile.StartCluster < 2)
+				{
+					if ((dosFile.StartCluster == 0) && dosFile.IsDirectory && (currentDirNames.Count == 1))
+					{
+						// read root directory
+						LoadRootDirectory();
+					}
+					else
+					{
+						MessageBox.Show("Invalid start cluster.", "Invalid File", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					}
+					return;
+				}
+				List<byte> fileData = new List<byte>((int)dosFile.FileSize);
+				UInt16 currentCluster = dosFile.StartCluster;
+				while (currentCluster < 0xFFF7)
+				{
+					if (currentCluster >= MFMParser.BootSectorInfo.TotalClusters + 2)
+					{
+						MessageBox.Show("File has invalid cluster chain.", "Invalid File", MessageBoxButtons.OK, MessageBoxIcon.Error);
+						return;
+					}
+					int lba = MFMParser.ClusterToLBA(currentCluster);
+					currentCluster = FatClusters[currentCluster];
+					for (int s = 0; s < MFMParser.BootSectorInfo.SectorsPerCluster; s++)
+					{
+						byte[] sectorData = RetrieveSector(lba + s);
+						if (sectorData == null)
+						{
+							MessageBox.Show("Failed to read file data.", "Read Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+							return;
+						}
+						fileData.AddRange(sectorData);
+						if (!dosFile.IsDirectory && (fileData.Count >= dosFile.FileSize))
+						{
+							break;
+						}
+					}
+					if (!dosFile.IsDirectory && (fileData.Count >= dosFile.FileSize))
+					{
+						break;
+					}
+				}
+				if (currentCluster == 0xFFF7)
+				{
+					MessageBox.Show("File has bad cluster in chain.", "Invalid File", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					return;
+				}
+				if (fileData.Count < dosFile.FileSize)
+				{
+					MessageBox.Show("File data is incomplete.", "Invalid File", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					return;
+				}
+				if (currentCluster < 0xFFF8)
+				{
+					MessageBox.Show("File has invalid end of cluster chain.", "Invalid File", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					return;
+				}
+				if (dosFile.IsDirectory)
+				{
+					ChangeDirectory(fileData, dosFile.FullName);
+				}
+				else
+				{
+					SaveFileDialog sfd = new SaveFileDialog();
+					sfd.FileName = dosFile.FullName;
+					if (sfd.ShowDialog() == DialogResult.OK)
+					{
+						File.WriteAllBytes(sfd.FileName, fileData.Take((int)dosFile.FileSize).ToArray());
+						FileInfo dosFileInfo = new FileInfo(sfd.FileName);
+						dosFileInfo.LastWriteTime = dosFile.lastModDatim;
+						MessageBox.Show($"File {dosFile.FullName} extracted successfully.", "File Extracted", MessageBoxButtons.OK, MessageBoxIcon.Information);
+					}
+				}
+			}
+		}
+
+		private void button_SaveFreeClusters_Click(object sender, EventArgs e)
+		{
+			if (FatClusters == null)
+			{
+				MessageBox.Show("FAT not loaded. Please analyze boot sector first.", "FAT Not Loaded", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				return;
+			}
+			// select directory
+			FolderBrowserDialog fbd = new FolderBrowserDialog();
+			if (fbd.ShowDialog() == DialogResult.OK)
+			{
+				for (ushort c = 2; c < FatClusters.Count; c++)
+				{
+					if (FatClusters[c] == 0x0000)
+					{
+						List<byte> fileData = new List<byte>((int)MFMParser.BootSectorInfo.BytesPerSector * MFMParser.BootSectorInfo.SectorsPerCluster);
+						int lba = MFMParser.ClusterToLBA(c);
+						for (int s = 0; s < MFMParser.BootSectorInfo.SectorsPerCluster; s++)
+						{
+							byte[] sectorData = RetrieveSector(lba + s);
+							if (sectorData == null)
+							{
+								MessageBox.Show("Failed to read file data.", "Read Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+								return;
+							}
+							fileData.AddRange(sectorData);
+						}
+						string fileName = Path.Combine(fbd.SelectedPath, $"FREECLUSTER_{c.ToString("X04")}.bin");
+						File.WriteAllBytes(fileName, fileData.ToArray());
+					}
+				}
 			}
 		}
 	}
