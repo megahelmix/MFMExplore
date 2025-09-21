@@ -381,10 +381,6 @@ namespace MFMExplore
 				}
 				int idiff1 = i1, idiff2 = i2;
 
-				if ((blockIdx == 3) && (idiff1 > 37270))
-				{
-					int dbg = 1;
-				}
 				bool resynced = false;
 				for (int disp = 1; disp < 10; disp++)
 				{
@@ -454,8 +450,8 @@ namespace MFMExplore
 			int cnt = 0, errCnt = 0, seqLen = 10;
 			while ((idx1 < list1.Count) && (idx2 < list2.Count) &&
 				((list1[idx1] == list2[idx2]) ||
-				(list1[idx1] == 'E') || (list2[idx2] == 'E') ||
-				((idx1 > 0) && (list1[idx1 - 1] == 'E')) || ((idx2 > 0) && (list2[idx2 - 1] == 'E'))) &&
+				(list1[idx1] == errorChar) || (list2[idx2] == errorChar) ||
+				((idx1 > 0) && (list1[idx1 - 1] == errorChar)) || ((idx2 > 0) && (list2[idx2 - 1] == errorChar))) &&
 				(cnt < seqLen))
 			{
 				if (list1[idx1] != list2[idx2])
