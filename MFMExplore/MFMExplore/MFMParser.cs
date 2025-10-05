@@ -343,7 +343,9 @@ namespace MFMExplore
 				{
 					if (mfmBytes.Last() == 0xA1)
 					{
-						currentFieldType = ((currentByte & 0xFC) == 0xFC) ? FieldType.AddressField : ((currentByte == 0xFB) || (currentByte == 0xF8)) ? FieldType.DataField : FieldType.Unknown;
+						currentFieldType = ((currentByte & 0xFC) == 0xFC) ? FieldType.AddressField :
+							((currentByte == 0xFB) || (currentByte == 0xF8)) ? FieldType.DataField :
+							FieldType.Unknown;
 						dataByteCount = 0;
 						mfmViolation = false;
 					}
