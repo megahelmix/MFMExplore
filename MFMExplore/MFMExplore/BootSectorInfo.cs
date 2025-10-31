@@ -8,6 +8,7 @@ namespace MFMExplore
 {
 	internal class BootSectorInfo
 	{
+		internal const int DirectoryEntrySize = 32;
 		internal BootSectorInfo() { }
 		internal BootSectorInfo(byte[] sectorData)
 		{
@@ -88,7 +89,7 @@ namespace MFMExplore
 		{
 			get
 			{
-				return ((MaxRootDirEntries * 32) + (BytesPerSector - 1)) / BytesPerSector;
+				return ((MaxRootDirEntries * DirectoryEntrySize) + (BytesPerSector - 1)) / BytesPerSector;
 			}
 		}
 		internal int DataStartSector

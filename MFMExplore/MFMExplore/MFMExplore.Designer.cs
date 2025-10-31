@@ -50,16 +50,14 @@
 			this.comboBox_ComPortSelect = new System.Windows.Forms.ComboBox();
 			this.serialPort = new System.IO.Ports.SerialPort(this.components);
 			this.groupBox2 = new System.Windows.Forms.GroupBox();
+			this.comboBox_Partition = new System.Windows.Forms.ComboBox();
+			this.button_SaveFreeClusters = new System.Windows.Forms.Button();
 			this.textBox_CurrentDirectory = new System.Windows.Forms.TextBox();
 			this.label7 = new System.Windows.Forms.Label();
 			this.checkedListBox_DosFiles = new System.Windows.Forms.CheckedListBox();
 			this.checkBox_ShowDeletedFiles = new System.Windows.Forms.CheckBox();
-			this.button_BootAnalyze = new System.Windows.Forms.Button();
-			this.textBox_BootSec = new System.Windows.Forms.TextBox();
-			this.textBox_BootHead = new System.Windows.Forms.TextBox();
-			this.textBox_BootCyl = new System.Windows.Forms.TextBox();
 			this.label6 = new System.Windows.Forms.Label();
-			this.button_SaveFreeClusters = new System.Windows.Forms.Button();
+			this.button_XCopy = new System.Windows.Forms.Button();
 			this.groupBox1.SuspendLayout();
 			this.groupBox_ArduinoConnect.SuspendLayout();
 			this.groupBox2.SuspendLayout();
@@ -275,22 +273,45 @@
 			// 
 			// groupBox2
 			// 
+			this.groupBox2.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.groupBox2.Controls.Add(this.button_XCopy);
+			this.groupBox2.Controls.Add(this.comboBox_Partition);
 			this.groupBox2.Controls.Add(this.button_SaveFreeClusters);
 			this.groupBox2.Controls.Add(this.textBox_CurrentDirectory);
 			this.groupBox2.Controls.Add(this.label7);
 			this.groupBox2.Controls.Add(this.checkedListBox_DosFiles);
 			this.groupBox2.Controls.Add(this.checkBox_ShowDeletedFiles);
-			this.groupBox2.Controls.Add(this.button_BootAnalyze);
-			this.groupBox2.Controls.Add(this.textBox_BootSec);
-			this.groupBox2.Controls.Add(this.textBox_BootHead);
-			this.groupBox2.Controls.Add(this.textBox_BootCyl);
 			this.groupBox2.Controls.Add(this.label6);
 			this.groupBox2.Location = new System.Drawing.Point(13, 231);
 			this.groupBox2.Name = "groupBox2";
-			this.groupBox2.Size = new System.Drawing.Size(441, 370);
+			this.groupBox2.Size = new System.Drawing.Size(441, 416);
 			this.groupBox2.TabIndex = 2;
 			this.groupBox2.TabStop = false;
 			this.groupBox2.Text = "Partition Analyzer";
+			// 
+			// comboBox_Partition
+			// 
+			this.comboBox_Partition.FormattingEnabled = true;
+			this.comboBox_Partition.Location = new System.Drawing.Point(91, 20);
+			this.comboBox_Partition.Name = "comboBox_Partition";
+			this.comboBox_Partition.Size = new System.Drawing.Size(207, 21);
+			this.comboBox_Partition.TabIndex = 19;
+			this.comboBox_Partition.DropDown += new System.EventHandler(this.comboBox_Partition_DropDown);
+			this.comboBox_Partition.SelectedIndexChanged += new System.EventHandler(this.comboBox_Partition_SelectedIndexChanged);
+			// 
+			// button_SaveFreeClusters
+			// 
+			this.button_SaveFreeClusters.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.button_SaveFreeClusters.Enabled = false;
+			this.button_SaveFreeClusters.Location = new System.Drawing.Point(13, 387);
+			this.button_SaveFreeClusters.Name = "button_SaveFreeClusters";
+			this.button_SaveFreeClusters.Size = new System.Drawing.Size(183, 23);
+			this.button_SaveFreeClusters.TabIndex = 18;
+			this.button_SaveFreeClusters.Text = "Save Free/Deleted Clusters";
+			this.button_SaveFreeClusters.UseVisualStyleBackColor = true;
+			this.button_SaveFreeClusters.Click += new System.EventHandler(this.button_SaveFreeClusters_Click);
 			// 
 			// textBox_CurrentDirectory
 			// 
@@ -299,7 +320,7 @@
 			this.textBox_CurrentDirectory.Location = new System.Drawing.Point(72, 54);
 			this.textBox_CurrentDirectory.Name = "textBox_CurrentDirectory";
 			this.textBox_CurrentDirectory.ReadOnly = true;
-			this.textBox_CurrentDirectory.Size = new System.Drawing.Size(363, 20);
+			this.textBox_CurrentDirectory.Size = new System.Drawing.Size(295, 20);
 			this.textBox_CurrentDirectory.TabIndex = 17;
 			// 
 			// label7
@@ -320,15 +341,16 @@
 			this.checkedListBox_DosFiles.FormattingEnabled = true;
 			this.checkedListBox_DosFiles.Location = new System.Drawing.Point(13, 80);
 			this.checkedListBox_DosFiles.Name = "checkedListBox_DosFiles";
-			this.checkedListBox_DosFiles.Size = new System.Drawing.Size(419, 244);
+			this.checkedListBox_DosFiles.Size = new System.Drawing.Size(419, 289);
 			this.checkedListBox_DosFiles.TabIndex = 15;
 			this.checkedListBox_DosFiles.SelectedIndexChanged += new System.EventHandler(this.checkedListBox_DosFiles_SelectedIndexChanged);
 			this.checkedListBox_DosFiles.MouseDoubleClick += new System.Windows.Forms.MouseEventHandler(this.checkedListBox_DosFiles_MouseDoubleClick);
 			// 
 			// checkBox_ShowDeletedFiles
 			// 
+			this.checkBox_ShowDeletedFiles.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkBox_ShowDeletedFiles.AutoSize = true;
-			this.checkBox_ShowDeletedFiles.Location = new System.Drawing.Point(275, 23);
+			this.checkBox_ShowDeletedFiles.Location = new System.Drawing.Point(320, 23);
 			this.checkBox_ShowDeletedFiles.Name = "checkBox_ShowDeletedFiles";
 			this.checkBox_ShowDeletedFiles.Size = new System.Drawing.Size(112, 17);
 			this.checkBox_ShowDeletedFiles.TabIndex = 14;
@@ -336,68 +358,31 @@
 			this.checkBox_ShowDeletedFiles.UseVisualStyleBackColor = true;
 			this.checkBox_ShowDeletedFiles.CheckedChanged += new System.EventHandler(this.checkBox_ShowDeletedFiles_CheckedChanged);
 			// 
-			// button_BootAnalyze
-			// 
-			this.button_BootAnalyze.Enabled = false;
-			this.button_BootAnalyze.Location = new System.Drawing.Point(192, 19);
-			this.button_BootAnalyze.Name = "button_BootAnalyze";
-			this.button_BootAnalyze.Size = new System.Drawing.Size(75, 23);
-			this.button_BootAnalyze.TabIndex = 13;
-			this.button_BootAnalyze.Text = "Analyze";
-			this.button_BootAnalyze.UseVisualStyleBackColor = true;
-			this.button_BootAnalyze.Click += new System.EventHandler(this.button_BootAnalyze_Click);
-			// 
-			// textBox_BootSec
-			// 
-			this.textBox_BootSec.Location = new System.Drawing.Point(159, 21);
-			this.textBox_BootSec.Name = "textBox_BootSec";
-			this.textBox_BootSec.Size = new System.Drawing.Size(20, 20);
-			this.textBox_BootSec.TabIndex = 12;
-			this.textBox_BootSec.TextChanged += new System.EventHandler(this.textBox_BootSec_TextChanged);
-			this.textBox_BootSec.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.textBox_BootSec_KeyPress);
-			// 
-			// textBox_BootHead
-			// 
-			this.textBox_BootHead.Location = new System.Drawing.Point(138, 21);
-			this.textBox_BootHead.Name = "textBox_BootHead";
-			this.textBox_BootHead.Size = new System.Drawing.Size(15, 20);
-			this.textBox_BootHead.TabIndex = 11;
-			this.textBox_BootHead.TextChanged += new System.EventHandler(this.textBox_BootHead_TextChanged);
-			this.textBox_BootHead.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.textBox_BootHead_KeyPress);
-			// 
-			// textBox_BootCyl
-			// 
-			this.textBox_BootCyl.Location = new System.Drawing.Point(107, 21);
-			this.textBox_BootCyl.Name = "textBox_BootCyl";
-			this.textBox_BootCyl.Size = new System.Drawing.Size(25, 20);
-			this.textBox_BootCyl.TabIndex = 10;
-			this.textBox_BootCyl.TextChanged += new System.EventHandler(this.textBox_BootCyl_TextChanged);
-			this.textBox_BootCyl.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.textBox_BootCyl_KeyPress);
-			// 
 			// label6
 			// 
 			this.label6.AutoSize = true;
 			this.label6.Location = new System.Drawing.Point(8, 23);
 			this.label6.Name = "label6";
-			this.label6.Size = new System.Drawing.Size(93, 13);
+			this.label6.Size = new System.Drawing.Size(77, 13);
 			this.label6.TabIndex = 0;
-			this.label6.Text = "boot-sector c/h/s:";
+			this.label6.Text = "Select partition";
 			// 
-			// button_SaveFreeClusters
+			// button_XCopy
 			// 
-			this.button_SaveFreeClusters.Location = new System.Drawing.Point(13, 341);
-			this.button_SaveFreeClusters.Name = "button_SaveFreeClusters";
-			this.button_SaveFreeClusters.Size = new System.Drawing.Size(183, 23);
-			this.button_SaveFreeClusters.TabIndex = 18;
-			this.button_SaveFreeClusters.Text = "Save Free/Deleted Clusters";
-			this.button_SaveFreeClusters.UseVisualStyleBackColor = true;
-			this.button_SaveFreeClusters.Click += new System.EventHandler(this.button_SaveFreeClusters_Click);
+			this.button_XCopy.Enabled = false;
+			this.button_XCopy.Location = new System.Drawing.Point(373, 51);
+			this.button_XCopy.Name = "button_XCopy";
+			this.button_XCopy.Size = new System.Drawing.Size(59, 23);
+			this.button_XCopy.TabIndex = 20;
+			this.button_XCopy.Text = "XCopy";
+			this.button_XCopy.UseVisualStyleBackColor = true;
+			this.button_XCopy.Click += new System.EventHandler(this.button_XCopy_Click);
 			// 
 			// MFMExplore
 			// 
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-			this.ClientSize = new System.Drawing.Size(468, 613);
+			this.ClientSize = new System.Drawing.Size(468, 659);
 			this.Controls.Add(this.groupBox2);
 			this.Controls.Add(this.groupBox_ArduinoConnect);
 			this.Controls.Add(this.groupBox1);
@@ -437,16 +422,14 @@
 		private System.Windows.Forms.Label label5;
 		private System.Windows.Forms.Button button_AnalyzeOnly;
 		private System.Windows.Forms.GroupBox groupBox2;
-		private System.Windows.Forms.TextBox textBox_BootCyl;
 		private System.Windows.Forms.Label label6;
-		private System.Windows.Forms.TextBox textBox_BootSec;
-		private System.Windows.Forms.TextBox textBox_BootHead;
-		private System.Windows.Forms.Button button_BootAnalyze;
 		private System.Windows.Forms.CheckBox checkBox_ShowDeletedFiles;
 		private System.Windows.Forms.CheckedListBox checkedListBox_DosFiles;
 		private System.Windows.Forms.TextBox textBox_CurrentDirectory;
 		private System.Windows.Forms.Label label7;
 		private System.Windows.Forms.Button button_SaveFreeClusters;
+		private System.Windows.Forms.ComboBox comboBox_Partition;
+		private System.Windows.Forms.Button button_XCopy;
 	}
 }
 

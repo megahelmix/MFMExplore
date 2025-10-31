@@ -1,7 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace MFMExplore
@@ -14,6 +11,8 @@ namespace MFMExplore
 		[STAThread]
 		static void Main()
 		{
+			Logging.Configure("MFMExplore");
+			Logging.Info("MFMExplore started.");
 			Application.EnableVisualStyles();
 			Application.SetCompatibleTextRenderingDefault(false);
 			Application.Run(new MFMExplore());

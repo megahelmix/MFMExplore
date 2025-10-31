@@ -9,24 +9,29 @@ namespace MFMExplore
 	internal class DosFileInfo
 	{
 		internal DosFileInfo() { }
-		internal DosFileInfo(List<byte> rootDirData, int entry)
+		internal DosFileInfo(List<byte> dirData, int entry)
 		{
 			EntryNumber = entry;
-			int entryOffset = entry * 32;
-			if (rootDirData[entryOffset] != 0x00)
+			int entryOffset = entry * BootSectorInfo.DirectoryEntrySize;
+			if(dirData.Count < entryOffset + BootSectorInfo.DirectoryEntrySize)
 			{
-				if (rootDirData[entryOffset] == 0xE5)
+				// not enough data
+				return;
+			}
+			if (dirData[entryOffset] != 0x00)
+			{
+				if (dirData[entryOffset] == 0xE5)
 				{
 					// deleted entry
 					IsDeleted = true;
 				}
-				fileName = Encoding.ASCII.GetString(rootDirData.ToArray(), entryOffset, 8).Trim();
-				fileExt = Encoding.ASCII.GetString(rootDirData.ToArray(), entryOffset + 8, 3).Trim();
-				fileAttr = rootDirData[entryOffset + 0x0B];
-				lastModTime = MFMParser.GetWordFromBytes(rootDirData.ToArray(), entryOffset + 0x16);
-				lastModDate = MFMParser.GetWordFromBytes(rootDirData.ToArray(), entryOffset + 0x18);
-				StartCluster = MFMParser.GetWordFromBytes(rootDirData.ToArray(), entryOffset + 0x1A);
-				FileSize = MFMParser.GetDwordFromBytes(rootDirData.ToArray(), entryOffset + 0x1C);
+				fileName = Encoding.ASCII.GetString(dirData.ToArray(), entryOffset, 8).Trim();
+				fileExt = Encoding.ASCII.GetString(dirData.ToArray(), entryOffset + 8, 3).Trim();
+				fileAttr = dirData[entryOffset + 0x0B];
+				lastModTime = MFMParser.GetWordFromBytes(dirData.ToArray(), entryOffset + 0x16);
+				lastModDate = MFMParser.GetWordFromBytes(dirData.ToArray(), entryOffset + 0x18);
+				StartCluster = MFMParser.GetWordFromBytes(dirData.ToArray(), entryOffset + 0x1A);
+				FileSize = MFMParser.GetDwordFromBytes(dirData.ToArray(), entryOffset + 0x1C);
 			}
 		}
 		int EntryNumber { set; get; }
@@ -41,7 +46,24 @@ namespace MFMExplore
 		internal bool IsDirectory { get { return (fileAttr & 0x10) != 0; } }
 		bool isArchive { get { return (fileAttr & 0x20) != 0; } }
 		internal bool IsDeleted { set; get; } = false;
-		internal string FullName { get { return fileName + (string.IsNullOrEmpty(fileExt) ? "" : (IsVolumeId ? "" : ".") + fileExt); } }
+		internal string FullName { get { return fileName + (string.IsNullOrEmpty(fileExt) ? "" : (IsVolumeId ? "" : ".") + fileExt); }
+			set
+			{ 
+				if(!IsVolumeId)
+				{
+					string[] parts = value.Split(new char[] { '.' }, 2);
+					fileName = parts[0];
+					if(parts.Length > 1)
+					{
+						fileExt = parts[1];
+					}
+					else
+					{
+						fileExt = "";
+					}
+				}
+			}
+		}
 		UInt16 lastModTime { set; get; }
 		UInt16 lastModDate { set; get; }
 		internal UInt16 StartCluster { set; get; }

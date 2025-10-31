@@ -75,7 +75,7 @@ namespace MFMExplore
 					double transitionTime = BitConverter.ToDouble(indexData, offset);
 					indexTransitions.Add(transitionTime);
 
-					if (indexTransitions.Count > 10)
+					if (indexTransitions.Count > 15)
 					{
 						break;
 					}
@@ -142,7 +142,7 @@ namespace MFMExplore
 					mfmBitsTmp.Add(errorChar);
 				}
 				// trim leading errors
-				int idxLastStartErr = mfmBitsTmp.Take(15).ToList().LastIndexOf(errorChar);
+				int idxLastStartErr = mfmBitsTmp.Take(15).ToString().LastIndexOfAny(new char[] { errorChar, '4' });
 				if (idxLastStartErr >= 0)
 				{
 					mfmBitsTmp = mfmBitsTmp.Skip(idxLastStartErr + 1).ToList();
@@ -370,6 +370,7 @@ namespace MFMExplore
 		static List<char> MergeBitLists(List<char> list1, List<char> list2, int blockIdx)
 		{
 			int i1 = 0, i2 = 0;
+			bool bFirst = true;
 			while ((i1 < list1.Count) && (i2 < list2.Count))
 			{
 				while ((i1 < list1.Count) && (i2 < list2.Count) && ((list1[i1] == list2[i2]) || (list2[i2] == errorChar)))
@@ -384,14 +385,45 @@ namespace MFMExplore
 				int idiff1 = i1, idiff2 = i2;
 
 				bool resynced = false;
-				for (int disp = 1; disp < 10; disp++)
+				if (bFirst)
 				{
-					if (IsInSync(list1, list2, idiff1 + disp, idiff2 + disp))
+					bool mod1 = list1.Count > list2.Count;
+					int lenDiff = mod1 ? list1.Count - list2.Count : list2.Count - list1.Count;
+					for (int off = 1; off <= lenDiff; off++)
 					{
-						idiff2 += disp;
-						idiff1 += disp;
-						resynced = true;
-						break;
+						if (mod1)
+						{
+							if (IsInSync(list1, list2, idiff1 + off, idiff2))
+							{
+								idiff1 += off;
+								resynced = true;
+								break;
+							}
+						}
+						else
+						{
+							if (IsInSync(list1, list2, idiff1, idiff2 + off))
+							{
+								idiff2 += off;
+								resynced = true;
+								break;
+							}
+						}
+					}
+
+					bFirst = false;
+				}
+				if (!resynced)
+				{
+					for (int disp = 1; disp < 10; disp++)
+					{
+						if (IsInSync(list1, list2, idiff1 + disp, idiff2 + disp))
+						{
+							idiff2 += disp;
+							idiff1 += disp;
+							resynced = true;
+							break;
+						}
 					}
 				}
 				if (!resynced)

@@ -112,5 +112,14 @@ namespace MFMExplore.Properties {
                 return ((int)(this["LogicAnalyzerPort"]));
             }
         }
+        
+        [global::System.Configuration.ApplicationScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("10")]
+        public int MaxReadTrackAttempts {
+            get {
+                return ((int)(this["MaxReadTrackAttempts"]));
+            }
+        }
     }
 }
